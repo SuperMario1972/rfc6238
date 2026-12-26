@@ -92,6 +92,12 @@ final class TOTPKitTests: XCTestCase {
         XCTAssertEqual(encodedColon.account, "alice")
     }
 
+    func testURIWithUnescapedCharacters() throws {
+        let uri = try OTPAuthURI("otpauth://totp/Müller & Co:jörg@example.com?secret=MZXW6YTB&issuer=Müller%20%26%20Co")
+        XCTAssertEqual(uri.issuer, "Müller & Co")
+        XCTAssertEqual(uri.account, "jörg@example.com")
+    }
+
     func testURIErrors() {
         let cases: [(String, OTPAuthURI.ParseError)] = [
             ("https://example.com", .notAnOTPCode),
@@ -108,6 +114,54 @@ final class TOTPKitTests: XCTestCase {
         for (string, expected) in cases {
             XCTAssertThrowsError(try OTPAuthURI(string), string) { error in
                 XCTAssertEqual(error as? OTPAuthURI.ParseError, expected, string)
+            }
+        }
+    }
+
+    // Made with Google's protobuf library: 3 TOTP accounts, 1 HOTP and 1 MD5, as QR code 2 of 2.
+    private let exportURI = "otpauth-migration://offline?data=Cj8KFDEyMzQ1Njc4OTAxMjM0NTY3ODkwEhhBQ01FIENvOmpvaG5AZXhhb"
+        + "XBsZS5jb20aB0FDTUUgQ28gASgCMAIKNwogMTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTISDU3DvGxsZXI"
+        + "6asO2cmcgAigCMAIKHwoUMTIzNDU2Nzg5MDEyMzQ1Njc4OTASBXBsYWluMAIKLQoUMTIzNDU2Nzg5MDEyMzQ1Njc4O"
+        + "TASB2NvdW50ZXIaBEJhbmsgASgBMAE4BQohChQxMjM0NTY3ODkwMTIzNDU2Nzg5MBIDbWQ1IAQoATACEAEYAiABKPn"
+        + "StP%2F%2F%2F%2F%2F%2F%2FwE%3D"
+
+    func testGoogleAuthenticatorExport() throws {
+        let export = try GoogleAuthenticatorExport(exportURI)
+        XCTAssertEqual(export.batchCount, 2)
+        XCTAssertEqual(export.batchIndex, 1)
+        XCTAssertEqual(export.batchID, -1_234_567)
+        XCTAssertEqual(export.accounts.map(\.issuer), ["ACME Co", "Müller", ""])
+        XCTAssertEqual(export.accounts.map(\.name), ["john@example.com", "jörg", "plain"])
+        XCTAssertEqual(export.skippedNames, ["Bank: counter", "md5"])
+
+        // RFC 6238 vectors for time 59: SHA-1, SHA-256, and SHA-1 cut to 6 digits.
+        let date = Date(timeIntervalSince1970: 59)
+        XCTAssertEqual(export.accounts.map { $0.totp.code(at: date) }, ["94287082", "46119246", "287082"])
+    }
+
+    func testGoogleAuthenticatorExportWithUnescapedBase64() throws {
+        let unescaped = try XCTUnwrap(exportURI.removingPercentEncoding)
+        XCTAssertNotEqual(unescaped, exportURI)
+        XCTAssertEqual(try GoogleAuthenticatorExport(unescaped), try GoogleAuthenticatorExport(exportURI))
+    }
+
+    func testDamagedGoogleAuthenticatorExports() throws {
+        XCTAssertThrowsError(try GoogleAuthenticatorExport("otpauth://totp/a?secret=MZXW6YTB"))
+        XCTAssertThrowsError(try GoogleAuthenticatorExport("otpauth-migration://offline"))
+        XCTAssertThrowsError(try GoogleAuthenticatorExport("otpauth-migration://offline?data=!!!"))
+
+        // Every truncated or altered message must fail cleanly or parse, never crash.
+        let base64 = try XCTUnwrap(URLComponents(string: exportURI)?.queryItems?.first?.value)
+        let payload = try XCTUnwrap(Data(base64Encoded: base64))
+        for index in payload.indices {
+            var altered = payload
+            altered[index] ^= 0xff
+            for data in [payload.prefix(index), altered] {
+                var components = URLComponents()
+                components.scheme = "otpauth-migration"
+                components.host = "offline"
+                components.queryItems = [URLQueryItem(name: "data", value: data.base64EncodedString())]
+                _ = try? GoogleAuthenticatorExport(try XCTUnwrap(components.string))
             }
         }
     }

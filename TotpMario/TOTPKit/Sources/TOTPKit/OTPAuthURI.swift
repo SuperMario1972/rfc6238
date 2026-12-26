@@ -18,7 +18,7 @@ public struct OTPAuthURI: Hashable, Sendable {
             case .notAnOTPCode:
                 return "This QR code is not a two-factor setup code."
             case .googleAuthenticatorExport:
-                return "Google Authenticator export codes are not supported. Scan the service's original code."
+                return "This is a Google Authenticator export, not a single setup code."
             case .counterBased:
                 return "Counter-based (HOTP) codes are not supported."
             case .missingSecret:
@@ -35,13 +35,18 @@ public struct OTPAuthURI: Hashable, Sendable {
         }
     }
 
+    /// Everything a URI may contain unescaped, plus "%" so existing escapes stay as they are.
+    private static let uriCharacters = CharacterSet.urlQueryAllowed.union(CharacterSet(charactersIn: "%#"))
+
     public let issuer: String
     public let account: String
     public let totp: TOTP
 
     public init(_ string: String) throws {
         let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let components = URLComponents(string: trimmed) else { throw ParseError.notAnOTPCode }
+        // Some services leave spaces or accents unescaped. Before iOS 17, URLComponents rejects those.
+        guard let escaped = trimmed.addingPercentEncoding(withAllowedCharacters: Self.uriCharacters),
+              let components = URLComponents(string: escaped) else { throw ParseError.notAnOTPCode }
 
         switch components.scheme?.lowercased() {
         case "otpauth": break
@@ -95,13 +100,8 @@ public struct OTPAuthURI: Hashable, Sendable {
         }
         self.totp = totp
 
-        // The label is "Issuer:account" or just "account". The issuer parameter wins over the prefix.
-        let label = components.path.drop { $0 == "/" }
-        let parts = label.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
-        let prefix = parts.count == 2 ? String(parts[0]) : ""
-        let issuerParameter = parameter("issuer") ?? ""
-        issuer = (issuerParameter.isEmpty ? prefix : issuerParameter)
-            .trimmingCharacters(in: .whitespaces)
-        account = String(parts.last ?? "").trimmingCharacters(in: .whitespaces)
+        let label = AccountLabel(String(components.path.drop { $0 == "/" }), issuer: parameter("issuer") ?? "")
+        issuer = label.issuer
+        account = label.account
     }
 }
