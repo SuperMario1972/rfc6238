@@ -4,7 +4,10 @@ permissions:
   contents: read
 jobs:
   shots:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix: {os: [macos-26, macos-15, macos-15-intel]}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -52,4 +55,4 @@ jobs:
           build new new; xcrun simctl install $UDID "$(app new)"; xcrun simctl launch $UDID $ID; sleep 6; shot 7-empty; xcrun simctl terminate $UDID $ID; sleep 2; shot 8-home
       - uses: actions/upload-artifact@v7
         if: always()
-        with: {name: shots, path: shots}
+        with: {name: 'shots-${{ matrix.os }}', path: shots}
