@@ -1,54 +1,55 @@
-name: Build iOS app
-
-on:
-  push:
-  workflow_dispatch:
-
+name: Temporary simulator check
+on: push
 permissions:
   contents: read
-
 jobs:
-  build:
-    # This image comes with Xcode 26, which builds for iOS 15 and later.
-    runs-on: macos-26-intel
-    timeout-minutes: 30
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-
-      - name: Find the project folder
+        with: {path: new}
+      - uses: actions/checkout@v7
+        with: {path: old, ref: main}
+      - name: Check
         run: |
-          project=$(find . -type d -name TotpMario.xcodeproj -print -quit)
-          if [ -z "$project" ]; then
-            echo "::error::TotpMario.xcodeproj is not in this repository."
-            exit 1
-          fi
-          echo "PROJECT_DIR=$(dirname "$project")" >> "$GITHUB_ENV"
-          xcodebuild -version
-
-      - name: Test the RFC 6238 code
-        run: swift test --package-path "$PROJECT_DIR/TOTPKit"
-
-      - name: Build the app without signing
-        run: |
-          xcodebuild build \
-            -project "$PROJECT_DIR/TotpMario.xcodeproj" \
-            -scheme TotpMario \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/build" \
-            CODE_SIGNING_ALLOWED=NO
-
-      - name: Package the IPA
-        run: |
-          mkdir "$RUNNER_TEMP/Payload"
-          cp -R "$RUNNER_TEMP/build/Build/Products/Release-iphoneos/TotpMario.app" "$RUNNER_TEMP/Payload/"
-          cd "$RUNNER_TEMP"
-          version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Payload/TotpMario.app/Info.plist)
-          zip -qry "rfc6238_v$version.ipa" Payload
-          echo "IPA=$RUNNER_TEMP/rfc6238_v$version.ipa" >> "$GITHUB_ENV"
-
+          set -euo pipefail
+          mkdir shots
+          ID=com.example.TotpMario
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
+          build() { xcodebuild build -quiet -project $1/TotpMario/TotpMario.xcodeproj -scheme TotpMario -configuration Release -destination "id=$UDID" -derivedDataPath dd-$2; }
+          app() { echo dd-$1/Build/Products/Release-iphonesimulator/TotpMario.app; }
+          shot() { xcrun simctl io $UDID screenshot shots/$1.png; }
+          # Old version, seeded with demo accounts.
+          python3 - <<'P'
+          p='old/TotpMario/TotpMario/AccountStore.swift'; s=open(p).read()
+          s=s.replace("""        reload()
+              }""".replace("\n              ","\n    "),"""        reload()
+                  let demo = [("GitHub","demo@example.com","JBSWY3DPEHPK3PXP"),("Übungskonto","käthe@example.com","GEZDGNBVGY3TQOJQ"),("Example Bank","1234567","MFRGGZDFMZTWQ2LK")]
+                  for (i,n,k) in demo { try! add(issuer: i, name: n, totp: TOTP(secret: Base32.decode(k)!)!) }
+              }""",1); assert "demo" in s; open(p,'w').write(s)
+          P
+          build old old
+          xcrun simctl install $UDID "$(app old)"; xcrun simctl launch $UDID $ID; sleep 8; shot 1-old
+          xcrun simctl terminate $UDID $ID
+          # New version installed over it, unmodified.
+          build new new
+          plutil -p "$(app new)/Info.plist"; ls -R "$(app new)"
+          xcrun simctl install $UDID "$(app new)"; xcrun simctl launch $UDID $ID; sleep 6
+          for i in 1 2 3 4 5 6 7 8 9; do shot 2-new-$i; sleep 2; done
+          xcrun simctl terminate $UDID $ID; sleep 2; shot 3-home
+          xcrun simctl privacy $UDID grant camera $ID
+          V=new/TotpMario/TotpMario
+          sed -i '' 's/isAdding = false$/isAdding = true/' $V/AccountListView.swift
+          build new new; xcrun simctl install $UDID "$(app new)"; xcrun simctl launch $UDID $ID; sleep 6; shot 4-add
+          sed -i '' 's/var isEnteringManually = false$/var isEnteringManually = true/' $V/AddAccountView.swift
+          build new new; xcrun simctl install $UDID "$(app new)"; xcrun simctl launch $UDID $ID; sleep 6; shot 5-manual
+          (cd $V/.. && git checkout -q .)
+          sed -i '' 's/accountToDelete: Account?$/accountToDelete: Account? = Account(issuer: "GitHub", name: "demo", totp: TOTP(secret: Data([1,2,3,4,5,6,7,8,9,10]))!)/' $V/AccountListView.swift
+          build new new; xcrun simctl install $UDID "$(app new)"; xcrun simctl launch $UDID $ID; sleep 6; shot 6-delete
+          xcrun simctl uninstall $UDID $ID; (cd $V/.. && git checkout -q .)
+          build new new; xcrun simctl install $UDID "$(app new)"; xcrun simctl launch $UDID $ID; sleep 6; shot 7-empty; xcrun simctl terminate $UDID $ID; sleep 2; shot 8-home
       - uses: actions/upload-artifact@v7
-        with:
-          path: ${{ env.IPA }}
-          archive: false
-          if-no-files-found: error
+        if: always()
+        with: {name: shots, path: shots}
