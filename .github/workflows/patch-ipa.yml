@@ -1,0 +1,37 @@
+name: Rename the finished IPA
+
+on:
+  push:
+    branches: [claude/rfc6238-ipa-patch]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get the IPA of the last build on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # TotpMario.ipa from run 52023563374, commit 30bade3
+          ARTIFACT: "17940784910"
+          SHA256: d0442546162fbf6e8926ce4c9c279ba2bc3a39fdbd8633b744dfc953dab9e080
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > TotpMario.ipa
+          echo "$SHA256  TotpMario.ipa" | sha256sum -c
+
+      - name: Change name, icon and version
+        run: |
+          result=$(python3 ipa-patch/patch_ipa.py TotpMario.ipa rfc6238_v1.0.1.ipa ipa-patch/icons rfc6238 1.0.1 2)
+          echo "::notice::$result"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: rfc6238_v1.0.1.ipa
+          archive: false
+          if-no-files-found: error
