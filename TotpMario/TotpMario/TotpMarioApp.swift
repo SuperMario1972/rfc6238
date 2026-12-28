@@ -15,7 +15,7 @@ struct TotpMarioApp: App {
                 .font(.console(22))
                 .foregroundColor(Console.foreground)
                 .tint(Console.foreground)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(.light)
         }
     }
 }

@@ -36,7 +36,7 @@ struct AddAccountView: View {
         .font(.console(22))
         .foregroundColor(Console.foreground)
         .tint(Console.foreground)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
         // Read the photo only after the picker has closed, because a valid code closes this sheet too.
         .sheet(isPresented: $isPickingPhoto, onDismiss: readPhoto) {
             PhotoPicker { provider in

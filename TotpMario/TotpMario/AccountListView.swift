@@ -20,7 +20,7 @@ struct AccountListView: View {
                             Button { accountToDelete = account } label: {
                                 Label("Delete", systemImage: "trash")
                             }
-                            .tint(Console.line)
+                            .tint(Console.dimmed)
                         }
                 }
             }
