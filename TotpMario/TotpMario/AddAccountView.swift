@@ -15,37 +15,28 @@ struct AddAccountView: View {
     @State private var isShowingSkipped = false
 
     var body: some View {
-        NavigationView {
-            Group {
+        VStack(spacing: 0) {
+            ConsoleHeader(title: "Add account") {
                 if isEnteringManually {
-                    ManualEntryView(onSave: { dismiss() })
+                    ConsoleButton("QR", accessibilityLabel: "Scan QR code") { isEnteringManually = false }
                 } else {
-                    scanner
+                    ConsoleButton("PHOTO", accessibilityLabel: "Read from photo") { isPickingPhoto = true }
+                    ConsoleButton("KEY", accessibilityLabel: "Enter manually") { isEnteringManually = true }
                 }
+                ConsoleButton("X", accessibilityLabel: "Cancel") { dismiss() }
             }
-            .navigationTitle("Add account")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItemGroup(placement: .primaryAction) {
-                    if isEnteringManually {
-                        Button { isEnteringManually = false } label: {
-                            Label("Scan QR code", systemImage: "qrcode.viewfinder")
-                        }
-                    } else {
-                        Button { isPickingPhoto = true } label: {
-                            Label("Read from photo", systemImage: "photo")
-                        }
-                        Button { isEnteringManually = true } label: {
-                            Label("Enter manually", systemImage: "keyboard")
-                        }
-                    }
-                }
+            if isEnteringManually {
+                ManualEntryView(onSave: { dismiss() })
+            } else {
+                scanner
             }
         }
-        .navigationViewStyle(.stack)
+        .background(Console.background.ignoresSafeArea())
+        // A sheet doesn't take these over from the screen below it on every iOS version.
+        .font(.console(22))
+        .foregroundColor(Console.foreground)
+        .tint(Console.foreground)
+        .preferredColorScheme(.dark)
         // Read the photo only after the picker has closed, because a valid code closes this sheet too.
         .sheet(isPresented: $isPickingPhoto, onDismiss: readPhoto) {
             PhotoPicker { provider in
@@ -68,7 +59,8 @@ struct AddAccountView: View {
                 Text(message ?? "Point the camera at a setup QR code or a Google Authenticator export.")
                     .multilineTextAlignment(.center)
                     .padding()
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .background(Console.background)
+                    .overlay(Rectangle().stroke(Console.foreground, lineWidth: 1))
                     .padding()
             }
     }
@@ -140,23 +132,38 @@ private struct ManualEntryView: View {
     @State private var message: String?
 
     var body: some View {
-        Form {
-            Section {
-                TextField("Service", text: $issuer)
-                TextField("Account", text: $name)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                field("Service", text: $issuer)
+                field("Account", text: $name)
                     .textInputAutocapitalization(.never)
-            }
-            Section {
-                TextField("Secret key", text: $secret)
+                field("Secret key", text: $secret)
                     .textInputAutocapitalization(.characters)
-                    .font(.body.monospaced())
-            } footer: {
                 Text(message ?? "Uses the usual settings: SHA-1, 6 digits, 30 seconds.")
+                    .font(.console(20, relativeTo: .footnote))
+                    .foregroundColor(Console.dimmed)
+                ConsoleButton("SAVE", accessibilityLabel: "Save", action: save)
+                    .disabled(secret.isEmpty || (issuer.isEmpty && name.isEmpty))
             }
-            Button("Save", action: save)
-                .disabled(secret.isEmpty || (issuer.isEmpty && name.isEmpty))
+            .padding()
         }
         .autocorrectionDisabled()
+    }
+
+    private func field(_ label: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(label):")
+                .foregroundColor(Console.dimmed)
+                .accessibilityHidden(true)
+            HStack(spacing: 8) {
+                Text(">").accessibilityHidden(true)
+                TextField("", text: text)
+                    .font(.console(26))
+                    .accessibilityLabel(label)
+            }
+            .frame(minHeight: 44)
+            Rectangle().fill(Console.line).frame(height: 1)
+        }
     }
 
     private func save() {

@@ -1,4 +1,4 @@
-# Totp Mario
+# rfc6238
 
 An iPhone authenticator app for iOS 15 or later. It shows a live list of TOTP codes (RFC 6238),
 scans two-factor setup QR codes, and imports accounts from Google Authenticator.
@@ -6,7 +6,7 @@ scans two-factor setup QR codes, and imports accounts from Google Authenticator.
 ## Build it on GitHub
 
 `.github/workflows/build.yml` runs on every push, or from the Actions tab with "Run workflow".
-It runs the RFC tests, builds the app, and attaches `TotpMario.ipa` to the finished run under Artifacts.
+It runs the RFC tests, builds the app, and attaches `rfc6238_v<version>.ipa` to the finished run under Artifacts.
 The workflow only runs when it is in `.github/workflows/` at the top of the repository.
 
 ## Install it on an iPhone
@@ -38,6 +38,16 @@ Keep the accounts in Google Authenticator until you have checked that both apps 
 
 `TOTPKit` has no UI code. Its tests cover all vectors in RFC 6238 Appendix B and RFC 4226 Appendix D.
 Run them with `swift test` in `TOTPKit/`. The app itself is in `TotpMario/`.
+
+## Internal names
+
+The app was called Totp Mario before. The bundle identifier `com.example.TotpMario` and the Keychain service
+`TotpMario.accounts` keep the old name on purpose: with different ones, an update would not find the saved accounts.
+
+## Font
+
+The app uses [VT323](https://fonts.google.com/specimen/VT323) by Peter Hull, under the SIL Open Font License 1.1.
+The licence is in `TotpMario/Fonts/VT323-OFL.txt`.
 
 ## Behaviour to know about
 

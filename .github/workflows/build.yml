@@ -43,10 +43,12 @@ jobs:
           mkdir "$RUNNER_TEMP/Payload"
           cp -R "$RUNNER_TEMP/build/Build/Products/Release-iphoneos/TotpMario.app" "$RUNNER_TEMP/Payload/"
           cd "$RUNNER_TEMP"
-          zip -qry TotpMario.ipa Payload
+          version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Payload/TotpMario.app/Info.plist)
+          zip -qry "rfc6238_v$version.ipa" Payload
+          echo "IPA=$RUNNER_TEMP/rfc6238_v$version.ipa" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v7
         with:
-          path: ${{ runner.temp }}/TotpMario.ipa
+          path: ${{ env.IPA }}
           archive: false
           if-no-files-found: error

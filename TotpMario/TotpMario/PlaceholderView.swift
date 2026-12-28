@@ -1,27 +1,21 @@
 import SwiftUI
 
-/// An icon, a title and a short explanation, shown where there is no other content.
+/// A title and a short explanation, shown where there is no other content.
 struct PlaceholderView: View {
     let title: String
-    let systemImage: String
     let message: String
 
-    init(_ title: String, systemImage: String, message: String) {
+    init(_ title: String, message: String) {
         self.title = title
-        self.systemImage = systemImage
         self.message = message
     }
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: systemImage)
-                .font(.system(size: 48))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Text(title).font(.title2.bold())
+            Text(title).font(.console(32, relativeTo: .title2))
             Text(message)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(.console(22, relativeTo: .subheadline))
+                .foregroundColor(Console.dimmed)
                 .multilineTextAlignment(.center)
         }
         .padding()

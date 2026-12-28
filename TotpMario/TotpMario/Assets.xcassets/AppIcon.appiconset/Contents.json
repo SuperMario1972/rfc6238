@@ -1,0 +1,14 @@
+{
+  "images": [
+    {
+      "filename": "image_rfc6238_darkgray_v1.0.png",
+      "idiom": "universal",
+      "platform": "ios",
+      "size": "1024x1024"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

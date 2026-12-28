@@ -16,20 +16,19 @@ struct QRScannerView: View {
                 Color.black
             case .granted where AVCaptureDevice.default(for: .video) != nil:
                 CameraView(onCode: onCode)
+                    .grayscale(1)
             case .granted:
                 PlaceholderView(
                     "No camera",
-                    systemImage: "camera",
                     message: "Read the QR code from a photo or enter the key manually."
                 )
             case .denied:
                 VStack {
                     PlaceholderView(
                         "Camera access is off",
-                        systemImage: "camera",
                         message: "Allow camera access in Settings to scan QR codes."
                     )
-                    Button("Open Settings") {
+                    ConsoleButton("OPEN SETTINGS", accessibilityLabel: "Open Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
                             UIApplication.shared.open(url)
                         }

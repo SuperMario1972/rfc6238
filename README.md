@@ -1,4 +1,4 @@
-# Totp Mario
+# rfc6238
 
 An iPhone authenticator app. It scans `otpauth://` QR codes and shows TOTP codes (RFC 6238).
 
