@@ -1,12 +1,12 @@
 import CoreText
 import SwiftUI
 
-/// The look of an old text terminal: one bitmap-style font, and only black, white and greys.
+/// The look of an old text terminal: one bitmap-style font, in black and greys on white.
 enum Console {
-    static let foreground = Color.white
-    static let dimmed = Color(white: 0.65)
-    static let line = Color(white: 0.35)
-    static let background = Color.black
+    static let foreground = Color.black
+    static let dimmed = Color(white: 0.35)
+    static let line = Color(white: 0.65)
+    static let background = Color.white
 
     /// Makes the bundled font available. Call it once, before the first view appears.
     static func registerFont() {
